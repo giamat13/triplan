@@ -1,0 +1,17 @@
+.git
+.github
+.agent-dashboard
+.firebase
+.firebaserc
+.wrangler
+.assetsignore
+.gitignore
+node_modules
+mcp
+tests
+docs
+redirect
+wrangler.jsonc
+firebase.json
+firestore.rules
+config.example.js

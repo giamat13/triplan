@@ -1943,7 +1943,7 @@ import {
   collection, query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, runTransaction,
   persistentLocalCache, persistentMultipleTabManager
 } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-analytics.js";
+import { getAnalytics, logEvent } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-analytics.js";
 // Firebase AI Logic - lets the app call Gemini directly from the browser
 // through the Firebase project, with no per-user API key and (on the
 // Gemini Developer API tier) no billing required. See getAI()/model init below.
@@ -1993,6 +1993,24 @@ if('serviceWorker' in navigator){
 let fbApp, fbAuth, db, currentUser = null, appBooted = false;
 let aiModel = null; // gemini-3.6-flash - stronger model, see askGeminiText/askGeminiJSON below
 let aiModelFast = null; // gemini-3.5-flash-lite - fast/cheap model, also used to route requests
+// Import data/login handed over by the old github.io redirect (only from there, and only into an empty profile).
+(function(){
+  if(location.hash.indexOf('#migrate=')!==0) return;
+  try{
+    const d = JSON.parse(decodeURIComponent(location.hash.slice(9)));
+    if(document.referrer.indexOf('https://giamat13.github.io/') === 0){
+      if(!localStorage.getItem('triplan-trips-index-v1') && !localStorage.getItem('triplan-data-v1')){
+        for(const k in (d.ls||{})) if(k.indexOf('triplan')===0) localStorage.setItem(k, d.ls[k]);
+      }
+      const hasReal = Object.keys(localStorage).some(k=>k.indexOf('firebase:authUser:')===0 && !/"isAnonymous":true/.test(localStorage.getItem(k)));
+      if(d.authKey && d.auth && !hasReal){
+        indexedDB.deleteDatabase('firebaseLocalStorageDb'); // SDK then picks the login up from localStorage, same uid
+        localStorage.setItem(d.authKey, JSON.stringify(d.auth));
+      }
+    }
+    history.replaceState(null, '', location.pathname + location.search + (d.h||''));
+  }catch(e){ history.replaceState(null, '', location.pathname + location.search); }
+})();
 if(FIREBASE_CONFIGURED){
   fbApp = initializeApp(firebaseConfig);
   if(APPCHECK_SITE_KEY !== "REPLACE_ME_RECAPTCHA_SITE_KEY"){
@@ -2014,7 +2032,16 @@ if(FIREBASE_CONFIGURED){
     experimentalAutoDetectLongPolling: true,
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
   });
-  try{ getAnalytics(fbApp); }catch(e){}
+  try{
+    const analytics = getAnalytics(fbApp);
+    // Click tracking: one delegated listener logs which control was pressed (id / data-action / aria-label / short text).
+    document.addEventListener('click', e=>{
+      const el = e.target.closest && e.target.closest('button,a,[role=button],[data-action],[data-act],summary,label[for]');
+      if(!el) return;
+      const name = el.id || el.dataset.action || el.dataset.act || el.getAttribute('aria-label') || el.title || (el.textContent||'').trim().replace(/\s+/g,' ');
+      logEvent(analytics, 'ui_click', { element: (name||el.tagName).slice(0,40), tag: el.tagName.toLowerCase() });
+    }, true);
+  }catch(e){}
   try{
     const ai = getAI(fbApp, { backend: new GoogleAIBackend() });
     // Two models on separate quota pools:

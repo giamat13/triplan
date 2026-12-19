@@ -1,0 +1,6 @@
+{
+  "name": "triplan",
+  "compatibility_date": "2026-12-19",
+  "assets": { "directory": "./", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "triplan.giamat13.com", "custom_domain": true }]
+}

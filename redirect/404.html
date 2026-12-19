@@ -1,0 +1,32 @@
+<!doctype html><html lang="he"><head><meta charset="utf-8"><title>Triplan</title>
+<script>
+// Old github.io/triplan -> new domain, same path/query/hash. Carries all triplan* localStorage and the Firebase login (same uid).
+(function(){
+  var NEW='https://triplan.giamat13.com', base='/triplan/';
+  var p=location.pathname, rest=p.indexOf(base)===0?p.slice(base.length):'';
+  var dest=NEW+'/'+rest.replace(/^\/+/,'')+location.search;
+  var data={h:location.hash,ls:{}};
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf('triplan')===0)data.ls[k]=localStorage.getItem(k);}}catch(e){}
+  var done=false;
+  function go(){ if(done)return; done=true; location.replace(dest+'#migrate='+encodeURIComponent(JSON.stringify(data))); }
+  setTimeout(go,2000);
+  try{
+    var r=indexedDB.open('firebaseLocalStorageDb');
+    r.onerror=go;
+    r.onsuccess=function(){
+      try{
+        var db=r.result;
+        if(!db.objectStoreNames.contains('firebaseLocalStorage')){go();return;}
+        var all=db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll();
+        all.onsuccess=function(){
+          (all.result||[]).forEach(function(x){ if(x.fbase_key&&x.fbase_key.indexOf('firebase:authUser:')===0){data.authKey=x.fbase_key;data.auth=x.value;} });
+          go();
+        };
+        all.onerror=go;
+      }catch(e){go();}
+    };
+  }catch(e){go();}
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=https://triplan.giamat13.com/"></noscript>
+</head><body>מעביר ל-triplan.giamat13.com…</body></html>
