@@ -3399,7 +3399,7 @@ let activeDayIndex = 0;
 const ACTIVE_TAB_KEY = 'triplan-active-tab-v1';
 let currentTab = 'days';
 
-function setActiveTab(tab){
+function setActiveTab(tab, fromPopstate){
   const valid = ['days','ideas','budget','packing','tools'];
   if(!valid.includes(tab)) tab = 'days';
   currentTab = tab;
@@ -3414,6 +3414,11 @@ function setActiveTab(tab){
     p.classList.toggle('active', p.dataset.panel === tab);
   });
   try{ localStorage.setItem(ACTIVE_TAB_KEY, tab); }catch(e){}
+  // Each tab has its own URL (/ideas, /budget...; days = /), keeping ?query and #hash.
+  if(!fromPopstate){
+    const path = tab === 'days' ? '/' : '/' + tab;
+    if(location.pathname !== path) history.pushState(null, '', path + location.search + location.hash);
+  }
   if(tab === 'ideas'){
     setTimeout(() => {
       const map = ensureLeafletMap();
@@ -3443,9 +3448,14 @@ mainTabsEl.addEventListener('keydown', e => {
   setActiveTab(tabs[next].dataset.tab);
   tabs[next].focus();
 });
-let initialTab = 'days';
-try{ initialTab = localStorage.getItem(ACTIVE_TAB_KEY) || 'days'; }catch(e){}
-setActiveTab(initialTab);
+const tabFromPath = () => location.pathname.replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '') || 'days';
+let initialTab = tabFromPath();
+if(location.pathname === '/' || location.pathname.endsWith('/index.html')){
+  try{ initialTab = localStorage.getItem(ACTIVE_TAB_KEY) || 'days'; }catch(e){}
+}
+setActiveTab(initialTab, true);
+history.replaceState(null, '', (initialTab === 'days' ? '/' : '/' + initialTab) + location.search + location.hash);
+window.addEventListener('popstate', () => setActiveTab(tabFromPath(), true));
 document.getElementById('helpBtn').addEventListener('click', openHelp);
 document.getElementById('displaySettingsBtn').addEventListener('click', openDisplaySettings);
 
