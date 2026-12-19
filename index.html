@@ -3450,11 +3450,20 @@ mainTabsEl.addEventListener('keydown', e => {
 });
 const tabFromPath = () => location.pathname.replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '') || 'days';
 let initialTab = tabFromPath();
-if(location.pathname === '/' || location.pathname.endsWith('/index.html')){
+if(!['days','ideas','budget','packing','tools'].includes(initialTab)){
+  // Unknown URL: full-screen 404 over the app (the server answers every path with index.html).
+  const nf = document.createElement('div');
+  nf.setAttribute('role','alert');
+  nf.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#14232b;color:#f5ecd9;font-family:inherit;text-align:center;padding:24px';
+  nf.innerHTML = '<div style="font-size:min(30vw,160px);font-weight:700;line-height:1;opacity:.9">404</div><h1 style="margin:0;font-size:1.6rem">העמוד לא נמצא</h1><p style="margin:0;opacity:.8">הכתובת שחיפשת לא קיימת באתר.</p><a href="/" style="margin-top:8px;padding:12px 28px;border-radius:999px;background:#d19a47;color:#14232b;font-weight:700;text-decoration:none">חזרה לטיול</a>';
+  document.body.appendChild(nf);
+  document.title = '404 - העמוד לא נמצא';
+  initialTab = null;
+} else if(location.pathname === '/' || location.pathname.endsWith('/index.html')){
   try{ initialTab = localStorage.getItem(ACTIVE_TAB_KEY) || 'days'; }catch(e){}
 }
-setActiveTab(initialTab, true);
-history.replaceState(null, '', (initialTab === 'days' ? '/' : '/' + initialTab) + location.search + location.hash);
+setActiveTab(initialTab || 'days', true);
+if(initialTab) history.replaceState(null, '', (initialTab === 'days' ? '/' : '/' + initialTab) + location.search + location.hash);
 window.addEventListener('popstate', () => setActiveTab(tabFromPath(), true));
 document.getElementById('helpBtn').addEventListener('click', openHelp);
 document.getElementById('displaySettingsBtn').addEventListener('click', openDisplaySettings);
